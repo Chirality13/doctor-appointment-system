@@ -1,38 +1,149 @@
 # Doctor Appointment System
 
-This project is a web-based platform designed to streamline the process of scheduling, managing, and tracking medical appointments. It serves as a central hub connecting patients, doctors, and administrative staff.
+A full-stack **Spring Boot** web application for managing medical appointments between **Patients**, **Doctors**, and **Administrators**. Built with Spring MVC, Spring Data JPA, Hibernate, MySQL, and Thymeleaf server-side rendering, with REST API support for user management and Quartz/TextBee scaffolding for SMS appointment reminders.
 
-## Key Features
+---
 
-* **Role-Based Access Control (RBAC):** The system provides distinct functionalities and views for three user roles: Admin, Doctor, and Patient.
-* **User Management:** It includes secure user registration, authentication, and profile management. Passwords are kept secure by being hashed using BCrypt.
-* **Appointment Management:** The system allows for end-to-end scheduling, viewing, updating, and cancellation of appointments. It incorporates business logic to check for doctor availability and prevent double bookings.
-* **Personalized Dashboards:** Each user role has a dedicated dashboard to manage their specific tasks.
-* **SMS Notifications:** Automated SMS reminders are sent for upcoming appointments through external gateways like Twilio.
+## Features
 
-## System Architecture
+- **Role-Based Dashboards (`PATIENT`, `DOCTOR`, `ADMIN`)**
+  - **Patient Dashboard:** View booked appointments, browse doctors with their specializations, check hourly slot availability (`10:00`–`17:00`) for a selected doctor and date, book available slots (with double-booking prevention), and cancel appointments.
+  - **Doctor Dashboard:** View specialization details and scheduled appointments, and cancel appointments (`Cancelled by Doctor`), which frees the time slot for rebooking.
+  - **Admin Dashboard:** View all doctors, users, and appointments; add, update, and delete users (with cascading cleanup of related appointments); and manage/delete appointments.
+- **User Registration & Login**
+  - Email uniqueness validation during registration.
+  - Dynamic specialization field when registering as a `DOCTOR`.
+  - Role-based post-login redirection.
+- **REST API (`/api/users`)**
+  - CORS-enabled JSON endpoints for registering users and querying users by ID, email, or listing all users.
+- **SMS Reminder Infrastructure**
+  - `SmsService` integrates with the TextBee SMS Gateway API (`api.textbee.dev`) via `RestTemplate`.
+  - `SmsReminderJob` implements a Quartz `Job` for scheduled SMS reminders.
 
-The application is built as a **Monolithic Application** using the **Model-View-Controller (MVC)** architectural pattern. This design was chosen to enhance development speed and simplify the initial deployment. The backend is responsible for all business logic, data access, and server-side rendering of the user interface.
+---
 
-### Architecture Diagram
+## Tech Stack
 
-The system architecture involves the user's browser interacting over HTTPS with a cloud infrastructure that includes a load balancer. The load balancer directs traffic to the Spring Boot application server. The application logic, structured in layers (Controllers, Services, Repositories), handles business operations and data access. It communicates with a database server and external services for functionalities like SMS notifications.
+| Layer | Technology |
+| :--- | :--- |
+| **Language** | Java 17 |
+| **Framework** | Spring Boot 3.2.5 (Spring MVC, Spring Data JPA) |
+| **View Engine** | Thymeleaf (HTML5 / CSS3 / Vanilla JS) |
+| **Database** | MySQL 8 (`MySQL8Dialect`) |
+| **ORM** | Hibernate / JPA |
+| **Scheduler** | Quartz Scheduler 2.3.2 |
+| **SMS Gateway** | TextBee REST API (via `RestTemplate`) |
+| **Build Tool** | Apache Maven |
 
-### Technology Stack
+---
 
-| Component | Technology | Justification |
+## Project Structure
+
+```text
+doctor-appointment-system/
+├── pom.xml
+└── src/main/
+    ├── java/com/chirag/doctorappointmentsystem/
+    │   ├── DoctorAppointmentSystemApplication.java
+    │   ├── controller/
+    │   │   ├── HelloController.java        # Thymeleaf MVC routes (Auth, Admin, Patient, Doctor)
+    │   │   └── UserController.java         # REST API (/api/users)
+    │   ├── model/
+    │   │   ├── Appointment.java            # Appointment entity (doctor, patient, dateTime, status)
+    │   │   ├── Role.java                   # Enum: PATIENT, DOCTOR, ADMIN
+    │   │   └── User.java                   # User entity (name, email, password, role, specialization)
+    │   ├── repository/
+    │   │   ├── AppointmentRepository.java
+    │   │   └── UserRepository.java
+    │   └── service/
+    │       ├── AppointmentService.java
+    │       ├── AppointmentServiceImpl.java
+    │       ├── SmsReminderJob.java         # Quartz Job for SMS reminders
+    │       ├── SmsService.java             # TextBee API client
+    │       ├── UserService.java
+    │       └── UserServiceImpl.java
+    └── resources/
+        ├── application.properties
+        └── templates/
+            ├── admin-dashboard.html
+            ├── doctor-dashboard.html
+            ├── home.html
+            ├── login.html
+            ├── patient-dashboard.html
+            └── register.html
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- **Java 17** or higher
+- **Apache Maven** 3.8+
+- **MySQL 8.x** running locally
+
+### 1. Database Setup
+
+Create the MySQL database:
+
+```sql
+CREATE DATABASE doctor_appointment;
+```
+
+### 2. Configure `application.properties`
+
+Update `src/main/resources/application.properties` with your MySQL credentials:
+
+```properties
+spring.datasource.url=jdbc:mysql://localhost:3306/doctor_appointment
+spring.datasource.username=<your-mysql-username>
+spring.datasource.password=<your-mysql-password>
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQL8Dialect
+
+server.port=8080
+```
+
+*(Optional)* If using SMS reminders, configure your TextBee API key and device ID in `SmsService.java`.
+
+### 3. Build & Run
+
+```bash
+mvn spring-boot:run
+```
+
+The application will start at `http://localhost:8080` and redirect `/` to `/login`.
+
+---
+
+## Key Routes
+
+### Web UI (Thymeleaf)
+
+| Method | Route | Description |
 | :--- | :--- | :--- |
-| **Backend** | Java 17, Spring Boot | A robust, secure, and highly scalable enterprise-grade framework. |
-| **Data Access** | Spring Data JPA / Hibernate | This simplifies database interactions and promotes the reusability of code. |
-| **Frontend** | HTML5, CSS3, Thymeleaf | Enables server-side rendering for a tightly integrated view logic. |
-| **Database** | PostgreSQL / MySQL | These are reliable, ACID-compliant relational databases that ensure data integrity. |
-| **Build Tool** | Apache Maven | The standard for managing dependencies and building Java projects. |
-| **Security** | Spring Security | A comprehensive framework for authentication and access control. |
+| `GET` / `POST` | `/login` | User login and role-based redirect |
+| `GET` / `POST` | `/register` | New user registration |
+| `GET` | `/logout` | Redirects to login |
+| `GET` | `/admin` | Admin dashboard |
+| `POST` | `/admin/add`, `/admin/update` | Add or update users |
+| `GET` | `/admin/delete/{id}` | Delete user and their appointments |
+| `GET` | `/admin/appointment/delete/{id}` | Delete an appointment |
+| `GET` | `/patient/dashboard` | Patient dashboard & slot picker |
+| `POST` | `/patient/book` | Book an appointment slot |
+| `GET` | `/patient/cancel/{appointmentId}` | Patient cancels an appointment |
+| `GET` | `/doctor/dashboard` | Doctor dashboard |
+| `GET` | `/doctor/cancel/{appointmentId}` | Doctor cancels an appointment |
 
-## Component Design
+### REST API (`/api/users`)
 
-The application is logically divided into the following core modules:
-
-* **User Management & Authentication:** This module handles all aspects of user identity, including registration, login, and authorization using Spring Security.
-* **Appointment Management:** This is the core business domain of the application, managing the creation, modification, and status tracking of appointments.
-* **Notification Service:** This component is responsible for sending communications to users, primarily timely SMS reminders for upcoming appointments
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/users/register` | Register a user (JSON) |
+| `GET` | `/api/users/` | List all users |
+| `GET` | `/api/users/{id}` | Get user by ID |
+| `GET` | `/api/users/email/{email}` | Get user by email |
